@@ -644,9 +644,15 @@ sync_bin_links "$employer_root/bin" "$home/.local/bin"
 opencode_fragment_file="$tmp_dir/opencode-fragment.json"
 echo '{}' > "$opencode_fragment_file"
 if [[ -x "$employer_root/sync-hook" ]]; then
+  hook_status=0
   AI_SYNC_CHECK="$check_only" AI_SYNC_DATA_HOME="$data_home" \
     AI_SYNC_OPENCODE_FRAGMENT="$opencode_fragment_file" "$employer_root/sync-hook" \
-    || fail "$employer_root/sync-hook failed"
+    || hook_status=$?
+  case "$hook_status" in
+    0) ;;
+    3) changed=1 ;;  # drift reported by the hook (meaningful with AI_SYNC_CHECK=1)
+    *) fail "$employer_root/sync-hook failed with status $hook_status" ;;
+  esac
   jq -e 'type == "object"' "$opencode_fragment_file" >/dev/null 2>&1 \
     || fail "sync-hook wrote an invalid OpenCode fragment"
 fi
