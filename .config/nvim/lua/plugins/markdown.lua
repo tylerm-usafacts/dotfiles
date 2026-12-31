@@ -43,6 +43,10 @@ return {
           name = 'personal',
           path = '~/notes/personal',
         },
+        {
+          name = 'work',
+          path = '~/notes/work',
+        },
       },
       completion = {
         nvim_cmp = true,
