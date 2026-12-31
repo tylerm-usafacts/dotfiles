@@ -10,6 +10,7 @@ fi
 export EDITOR="nvim"
 export VISUAL="nvim"
 export LG_CONFIG_FILE="$HOME/.config/lazygit/config.yml"
+export K9S_CONFIG_DIR="$HOME/.config/k9s"
 
 # starship set location of config + init on shell
 export STARSHIP_CONFIG=~/.config/starship/starship.toml
