@@ -424,10 +424,9 @@ sync_merged_skills() {
       [[ -f "${dir}SKILL.md" ]] || continue
       dir="${dir%/}"
       name="$(basename "$dir")"
-      if printf '%s\n' "$expected" | grep -q "^${name}"$'\t'; then
-        shopt -u nullglob
-        fail "duplicate skill '$name' across config roots"
-      fi
+      # A later root (employer) overrides an earlier one (personal) by name.
+      expected="$(printf '%s' "$expected" | grep -v "^${name}"$'\t' || true)"
+      if [[ -n "$expected" ]]; then expected+=$'\n'; fi
       expected+="${name}"$'\t'"${dir}"$'\n'
     done
   done
@@ -680,10 +679,6 @@ if true; then
     lower_name="$(printf '%s' "$base_name" | tr '[:upper:]' '[:lower:]')"
     if [[ "$lower_name" == "readme.md" ]]; then
       continue
-    fi
-
-    if [[ -e "$expected_claude_dir/$base_name" ]]; then
-      fail "duplicate agent '$base_name' across config roots"
     fi
 
     frontmatter_file="$tmp_dir/frontmatter.yaml"
