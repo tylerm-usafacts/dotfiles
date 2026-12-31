@@ -2,6 +2,7 @@
 --ignore=^install\.sh$
 --ignore=^packages\.json$
 --ignore=^\.config/gh/hosts\.yml$
+--ignore=^\.config/ai_employer/tests(/.*)?$
 --ignore=^\.config/opencode/node_modules(/.*)?$
 --ignore=^\.config/opencode/bun\.lock$
 --ignore=^\.config/opencode/package\.json$

@@ -113,7 +113,7 @@ Sync lifecycle:
 - MCP DSL mapping reference: `.config/ai_personal/docs/references/mcp-dsl-mapping.md`
 - `sync-ai-config` runs locally and offline; it does not fetch plugins or read credentials. Run it after editing agents, and use `sync-ai-config --check` to detect drift. `install-ai-hooks` optionally runs it after checkout and merge.
 - `sync-ai-config` depends on `yq` and `jq`.
-- OpenCode and Claude launch directly; there are no wrapper scripts.
+- OpenCode and Claude launch directly unless an employer layer ships its own wrapper scripts in `ai_employer/bin/`.
 
 Agents pin a model in their frontmatter. Change the `model` field to one available to your account.
 
