@@ -738,7 +738,7 @@ fi
 # This prevents stow from "folding" them into a single directory symlink.
 
 echo "Preparing directories for stow..."
-mkdir -p ~/.config ~/.claude/plugins ~/.local/bin
+mkdir -p ~/.config ~/.local/bin
 
 echo "Resolving stow conflicts..."
 resolve_stow_conflicts
@@ -746,10 +746,5 @@ resolve_stow_conflicts
 echo "Stowing dotfiles..."
 cd "$DOTFILES_DIR"
 stow --no-folding --restow .
-
-if [[ -x "$HOME/.local/bin/sync-ai-config" ]]; then
-    echo "Syncing AI config..."
-    "$HOME/.local/bin/sync-ai-config"
-fi
 
 echo "Done!"
