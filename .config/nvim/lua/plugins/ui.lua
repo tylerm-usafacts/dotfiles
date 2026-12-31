@@ -1,47 +1,89 @@
 return {
-  -- Tree config
   {
-    'nvim-neo-tree/neo-tree.nvim',
-    version = '*',
+    'folke/snacks.nvim',
+    priority = 1000,
+    lazy = false,
     dependencies = {
-      'nvim-lua/plenary.nvim',
-      'nvim-tree/nvim-web-devicons', -- not strictly required, but recommended
-      'MunifTanjim/nui.nvim',
-    },
-    cmd = 'Neotree',
-    keys = {
-      { '\\', ':Neotree reveal<CR>', { desc = 'NeoTree reveal' } },
+      { 'echasnovski/mini.icons', opts = {} },
     },
     opts = {
-      filesystem = {
-        window = {
-          mappings = {
-            ['\\'] = 'close_window',
-          },
-        },
-        filtered_items = {
-          visible = true, -- if set to true, will still show hidden items
-          hide_dotfiles = false,
-          hide_gitignored = true,
-          hide_by_name = {
-            '.git',
-          },
+      styles = {
+        float = {
+          backdrop = false,
         },
       },
+      picker = {
+        enabled = true,
+        ui_select = true,
+        hidden = true,
+        ignored = false,
+        sources = {
+          explorer = { hidden = true },
+          files = { hidden = true },
+          grep = { hidden = true },
+        },
+      },
+      dashboard = {
+        enabled = true,
+        width = 60,
+        pane_gap = 4,
+        preset = {
+          header = [[
+███╗   ██╗██╗   ██╗██╗███╗   ███╗
+████╗  ██║██║   ██║██║████╗ ████║
+██╔██╗ ██║██║   ██║██║██╔████╔██║
+██║╚██╗██║╚██╗ ██╔╝██║██║╚██╔╝██║
+██║ ╚████║ ╚████╔╝ ██║██║ ╚═╝ ██║
+╚═╝  ╚═══╝  ╚═══╝  ╚═╝╚═╝     ╚═╝
+]],
+          -- stylua: ignore
+          keys = {
+            { icon = ' ', key = 'f', desc = 'Search Files',                              action = '<leader>sf' },
+            { icon = ' ', key = 'g', desc = 'Search by Grep',                            action = '<leader>sg' },
+            { icon = '󰱼 ', key = '/', desc = 'Search in Current Buffer',                  action = '<leader>/' },
+            { icon = ' ', key = 'b', desc = 'Find Existing Buffers',                     action = '<leader><leader>' },
+            { icon = ' ', key = 'n', desc = 'Search Neovim Files',                       action = '<leader>sn' },
+            { icon = ' ', key = 'e', desc = 'Toggle Explorer',                           action = '\\' },
+            { icon = ' ', key = 'h', desc = 'Notification History',                      action = '<leader>nn' },
+            { icon = ' ', key = 'd', desc = 'Dismiss Notifications',                     action = '<leader>nd' },
+            { icon = ' ', key = 'l', desc = 'Open LazyGit',                              action = '<leader>lg' },
+            { icon = ' ', key = 'q', desc = 'Quit',                                      action = ':qa' },
+          },
+        },
+        sections = {
+          { section = 'header' },
+          { section = 'keys' },
+          { section = 'startup' },
+        },
+      },
+      notifier = { enabled = true },
+      explorer = { enabled = true },
+      indent = { enabled = true },
+      scope = { enabled = true },
     },
-  },
-  {
-    'antosha417/nvim-lsp-file-operations',
-    dependencies = {
-      'nvim-lua/plenary.nvim',
-      -- Uncomment whichever supported plugin(s) you use
-      -- "nvim-tree/nvim-tree.lua",
-      'nvim-neo-tree/neo-tree.nvim',
-      -- "simonmclean/triptych.nvim"
+    keys = {
+      {
+        '\\',
+        function()
+          require('snacks').explorer()
+        end,
+        desc = 'Explorer toggle',
+      },
+      {
+        '<leader>nn',
+        function()
+          require('snacks').notifier.show_history()
+        end,
+        desc = 'Notification History',
+      },
+      {
+        '<leader>nd',
+        function()
+          require('snacks').notifier.hide()
+        end,
+        desc = 'Dismiss Notifications',
+      },
     },
-    config = function()
-      require('lsp-file-operations').setup()
-    end,
   },
   -- UI Theme
   {
@@ -60,18 +102,53 @@ return {
         cmp = true,
         gitsigns = true,
         treesitter = true,
-        telescope = true,
         mason = true,
         which_key = true,
         notify = true,
-        neotree = true,
         noice = true,
       },
     },
     config = function(_, opts)
       require('catppuccin').setup(opts)
+      local palette = require('catppuccin.palettes').get_palette 'macchiato'
       vim.cmd.colorscheme 'catppuccin-macchiato'
       vim.api.nvim_set_hl(0, 'MsgArea', { bg = 'none' })
+      vim.api.nvim_set_hl(0, 'NormalFloat', { bg = 'none' })
+      vim.api.nvim_set_hl(0, 'FloatBorder', { bg = 'none' })
+      vim.api.nvim_set_hl(0, 'FloatTitle', { bg = 'none' })
+      vim.api.nvim_set_hl(0, 'FloatFooter', { bg = 'none' })
+
+      for _, group in ipairs {
+        'SnacksPicker',
+        'SnacksPickerNormal',
+        'SnacksPickerBorder',
+        'SnacksPickerTitle',
+        'SnacksPickerFooter',
+        'SnacksPickerInput',
+        'SnacksPickerInputNormal',
+        'SnacksPickerInputBorder',
+        'SnacksPickerList',
+        'SnacksPickerListNormal',
+        'SnacksPickerListBorder',
+        'SnacksPickerPreview',
+        'SnacksPickerPreviewNormal',
+        'SnacksPickerPreviewBorder',
+        'SnacksDashboardNormal',
+        'SnacksDashboardDesc',
+        'SnacksDashboardIcon',
+        'SnacksDashboardKey',
+        'SnacksDashboardDir',
+        'SnacksDashboardHeader',
+        'SnacksDashboardFooter',
+      } do
+        vim.api.nvim_set_hl(0, group, { bg = 'none' })
+      end
+
+      vim.api.nvim_set_hl(0, 'SnacksDashboardHeader', { bg = 'none', fg = palette.blue, bold = true })
+      vim.api.nvim_set_hl(0, 'SnacksDashboardDesc', { bg = 'none', fg = palette.text })
+      vim.api.nvim_set_hl(0, 'SnacksDashboardIcon', { bg = 'none', fg = palette.teal })
+      vim.api.nvim_set_hl(0, 'SnacksDashboardKey', { bg = 'none', fg = palette.mauve, bold = true })
+      vim.api.nvim_set_hl(0, 'SnacksDashboardFooter', { bg = 'none', fg = palette.surface2, italic = true })
     end,
   },
 
@@ -83,7 +160,7 @@ return {
     },
     opts = {
       options = {
-        theme = 'catppuccin',
+        theme = 'catppuccin-macchiato',
         component_separators = '|',
       },
     },
@@ -116,15 +193,6 @@ return {
     end,
   },
 
-  -- Add indentation guides even on blank lines
-  {
-    'lukas-reineke/indent-blankline.nvim',
-    -- Enable `lukas-reineke/indent-blankline.nvim`
-    -- See `:help ibl`
-    main = 'ibl',
-    opts = {},
-  },
-
   -- Add fancy command popup + pretty notifcations (specifically adds configuration options for command prompt + notifications)
   {
     'folke/noice.nvim',
@@ -134,21 +202,18 @@ return {
     },
     dependencies = {
       'MunifTanjim/nui.nvim',
-      -- OPTIONAL:
-      --   `nvim-notify` is only needed, if you want to use the notification view.
-      --   If not available, we use `mini` as the fallback
-      'rcarriga/nvim-notify',
     },
     config = function()
       require('noice').setup {
+        notify = {
+          enabled = false,
+        },
         lsp = {
           progress = {
             enabled = true,
             -- Lsp Progress is formatted using the builtins for lsp_progress. See config.format.builtin
             -- See the section on formatting for more details on how to customize.
-            --- @type NoiceFormat|string
             format = 'lsp_progress',
-            --- @type NoiceFormat|string
             format_done = 'lsp_progress_done',
             throttle = 1000 / 30, -- frequency to update lsp progress message
             view = 'mini',

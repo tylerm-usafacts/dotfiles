@@ -1,3 +1,23 @@
+local treesitter_parsers = {
+  'bash',
+  'c',
+  'diff',
+  'html',
+  'hcl',
+  'lua',
+  'luadoc',
+  'markdown',
+  'latex',
+  'yaml',
+  'json',
+  'vim',
+  'vimdoc',
+  'python',
+  'regex',
+  'terraform',
+  'toml',
+}
+
 return {
   { -- LSP Configuration & Plugins
     'neovim/nvim-lspconfig',
@@ -72,27 +92,39 @@ return {
           -- Jump to the definition of the word under your cursor.
           --  This is where a variable was first declared, or where a function is defined, etc.
           --  To jump back, press <C-t>.
-          map('gd', require('telescope.builtin').lsp_definitions, '[G]oto [D]efinition')
+          map('gd', function()
+            require('snacks').picker.lsp_definitions()
+          end, '[G]oto [D]efinition')
 
           -- Find references for the word under your cursor.
-          map('gr', require('telescope.builtin').lsp_references, '[G]oto [R]eferences')
+          map('gr', function()
+            require('snacks').picker.lsp_references()
+          end, '[G]oto [R]eferences')
 
           -- Jump to the implementation of the word under your cursor.
           --  Useful when your language has ways of declaring types without an actual implementation.
-          map('gI', require('telescope.builtin').lsp_implementations, '[G]oto [I]mplementation')
+          map('gI', function()
+            require('snacks').picker.lsp_implementations()
+          end, '[G]oto [I]mplementation')
 
           -- Jump to the type of the word under your cursor.
           --  Useful when you're not sure what type a variable is and you want to see
           --  the definition of its *type*, not where it was *defined*.
-          map('<leader>D', require('telescope.builtin').lsp_type_definitions, 'Type [D]efinition')
+          map('<leader>D', function()
+            require('snacks').picker.lsp_type_definitions()
+          end, 'Type [D]efinition')
 
           -- Fuzzy find all the symbols in your current document.
           --  Symbols are things like variables, functions, types, etc.
-          map('<leader>ds', require('telescope.builtin').lsp_document_symbols, '[D]ocument [S]ymbols')
+          map('<leader>ds', function()
+            require('snacks').picker.lsp_symbols()
+          end, '[D]ocument [S]ymbols')
 
           -- Fuzzy find all the symbols in your current workspace.
           --  Similar to document symbols, except searches over your entire project.
-          map('<leader>ws', require('telescope.builtin').lsp_dynamic_workspace_symbols, '[W]orkspace [S]ymbols')
+          map('<leader>ws', function()
+            require('snacks').picker.lsp_workspace_symbols()
+          end, '[W]orkspace [S]ymbols')
 
           -- Rename the variable under your cursor.
           --  Most Language Servers support renaming across files, etc.
@@ -235,100 +267,103 @@ return {
   -- Treesitter
   { -- Highlight, edit, and navigate code
     'nvim-treesitter/nvim-treesitter',
+    branch = 'main',
+    lazy = false,
     dependencies = {
-      'nvim-treesitter/nvim-treesitter-textobjects',
+      {
+        'nvim-treesitter/nvim-treesitter-textobjects',
+        branch = 'main',
+        config = function()
+          require('nvim-treesitter-textobjects').setup {
+            select = {
+              lookahead = true,
+            },
+            move = {
+              set_jumps = true,
+            },
+          }
+
+          local select = require 'nvim-treesitter-textobjects.select'
+          local move = require 'nvim-treesitter-textobjects.move'
+          local swap = require 'nvim-treesitter-textobjects.swap'
+
+          local select_map = function(keys, query, desc)
+            vim.keymap.set({ 'x', 'o' }, keys, function()
+              select.select_textobject(query, 'textobjects')
+            end, { desc = desc })
+          end
+
+          select_map('aa', '@parameter.outer', 'Select outer parameter')
+          select_map('ia', '@parameter.inner', 'Select inner parameter')
+          select_map('ab', '@block.outer', 'Select outer block')
+          select_map('ib', '@block.inner', 'Select inner block')
+          select_map('af', '@function.outer', 'Select outer function')
+          select_map('if', '@function.inner', 'Select inner function')
+          select_map('ac', '@class.outer', 'Select outer class')
+          select_map('ic', '@class.inner', 'Select inner class')
+          select_map('ii', '@conditional.inner', 'Select inner conditional')
+          select_map('ai', '@conditional.outer', 'Select outer conditional')
+          select_map('il', '@loop.inner', 'Select inner loop')
+          select_map('al', '@loop.outer', 'Select outer loop')
+          select_map('at', '@comment.outer', 'Select outer comment')
+          select_map('it', '@comment.inner', 'Select inner comment')
+
+          vim.keymap.set({ 'n', 'x', 'o' }, ']m', function()
+            move.goto_next_start('@function.outer', 'textobjects')
+          end, { desc = 'Next function start' })
+          vim.keymap.set({ 'n', 'x', 'o' }, ']]', function()
+            move.goto_next_start('@class.outer', 'textobjects')
+          end, { desc = 'Next class or method' })
+          vim.keymap.set({ 'n', 'x', 'o' }, ']M', function()
+            move.goto_next_end('@function.outer', 'textobjects')
+          end, { desc = 'Next function end' })
+          vim.keymap.set({ 'n', 'x', 'o' }, '][', function()
+            move.goto_next_end('@class.outer', 'textobjects')
+          end, { desc = 'Next class end' })
+          vim.keymap.set({ 'n', 'x', 'o' }, '[m', function()
+            move.goto_previous_start('@function.outer', 'textobjects')
+          end, { desc = 'Previous function start' })
+          vim.keymap.set({ 'n', 'x', 'o' }, '[[', function()
+            move.goto_previous_start('@class.outer', 'textobjects')
+          end, { desc = 'Previous class or method' })
+          vim.keymap.set({ 'n', 'x', 'o' }, '[M', function()
+            move.goto_previous_end('@function.outer', 'textobjects')
+          end, { desc = 'Previous function end' })
+          vim.keymap.set({ 'n', 'x', 'o' }, '[]', function()
+            move.goto_previous_end('@class.outer', 'textobjects')
+          end, { desc = 'Previous class end' })
+
+          vim.keymap.set('n', '<leader>a', function()
+            swap.swap_next('@parameter.inner', 'textobjects')
+          end, { desc = 'Swap with next parameter' })
+          vim.keymap.set('n', '<leader>A', function()
+            swap.swap_previous('@parameter.inner', 'textobjects')
+          end, { desc = 'Swap with previous parameter' })
+        end,
+      },
     },
-    build = ':TSUpdate',
+    build = function()
+      local ts = require 'nvim-treesitter'
+      ts.setup { install_dir = vim.fn.stdpath 'data' .. '/site' }
+      ts.install(treesitter_parsers, { max_jobs = 1, summary = true }):wait(300000)
+      ts.update(treesitter_parsers, { max_jobs = 1, summary = true }):wait(300000)
+    end,
     opts = {
-      ensure_installed = {
-        'bash',
-        'c',
-        'diff',
-        'html',
-        'lua',
-        'luadoc',
-        'markdown',
-        'yaml',
-        'json',
-        'vim',
-        'vimdoc',
-        'python',
-        'regex',
-        'toml',
-      },
-      -- Autoinstall languages that are not installed
-      auto_install = false,
-      highlight = { enable = true },
-      indent = { enable = true },
-      incremental_selection = {
-        enable = true,
-        keymaps = {
-          init_selection = '<c-space>',
-          node_incremental = '<c-space>',
-          scope_incremental = '<c-s>',
-          node_decremental = '<M-space>',
-        },
-      },
-      textobjects = {
-        select = {
-          enable = true,
-          lookahead = true, -- Automatically jump forward to textobj, similar to targets.vim
-          keymaps = {
-            -- You can use the capture groups defined in textobjects.scm
-            ['aa'] = '@parameter.outer',
-            ['ia'] = '@parameter.inner',
-            ['ab'] = '@block.outer',
-            ['ib'] = '@block.inner',
-            ['af'] = '@function.outer',
-            ['if'] = '@function.inner',
-            ['ac'] = '@class.outer',
-            ['ic'] = '@class.inner',
-            ['ii'] = '@conditional.inner',
-            ['ai'] = '@conditional.outer',
-            ['il'] = '@loop.inner',
-            ['al'] = '@loop.outer',
-            ['at'] = '@comment.outer',
-            ['it'] = '@comment.inner',
-          },
-        },
-        move = {
-          enable = true,
-          set_jumps = true, -- whether to set jumps in the jumplist
-          goto_next_start = {
-            [']m'] = '@function.outer',
-            [']]'] = '@class.outer',
-          },
-          goto_next_end = {
-            [']M'] = '@function.outer',
-            [']['] = '@class.outer',
-          },
-          goto_previous_start = {
-            ['[m'] = '@function.outer',
-            ['[['] = '@class.outer',
-          },
-          goto_previous_end = {
-            ['[M'] = '@function.outer',
-            ['[]'] = '@class.outer',
-          },
-        },
-        swap = {
-          enable = true,
-          swap_next = {
-            ['<leader>a'] = '@parameter.inner',
-          },
-          swap_previous = {
-            ['<leader>A'] = '@parameter.inner',
-          },
-        },
-      },
+      install_dir = vim.fn.stdpath 'data' .. '/site',
+      ensure_installed = treesitter_parsers,
     },
     config = function(_, opts)
-      -- [[ Configure Treesitter ]] See `:help nvim-treesitter`
+      local ts = require 'nvim-treesitter'
+      ts.setup { install_dir = opts.install_dir }
 
-      -- Prefer git instead of curl in order to improve connectivity in some environments
-      require('nvim-treesitter.install').prefer_git = true
-      ---@diagnostic disable-next-line: missing-fields
-      require('nvim-treesitter.configs').setup(opts)
+      vim.api.nvim_create_autocmd('FileType', {
+        group = vim.api.nvim_create_augroup('treesitter-start', { clear = true }),
+        callback = function(args)
+          if pcall(vim.treesitter.start, args.buf) then
+            vim.bo[args.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+          end
+        end,
+      })
     end,
   },
 }

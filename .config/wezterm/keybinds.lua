@@ -1,5 +1,7 @@
 local wezterm = require 'wezterm'
 local act = wezterm.action
+local workspace_switcher = wezterm.plugin.require 'https://github.com/MLFlexer/smart_workspace_switcher.wezterm'
+local workspaces = require 'workspaces'
 
 local M = {}
 
@@ -18,13 +20,18 @@ M.keys = {
     mods = 'SUPER',
     action = act.SplitPane {
       direction = 'Right',
-      size = { Percent = 50 },
+      size = { Percent = 30 },
     },
   },
   {
     key = 'w',
     mods = 'SUPER',
     action = act.CloseCurrentTab { confirm = true },
+  },
+  {
+    key = 'q',
+    mods = 'SUPER',
+    action = act.QuitApplication,
   },
   {
     key = 'e',
@@ -50,6 +57,23 @@ M.keys = {
     key = 'j',
     mods = 'SUPER',
     action = act.ActivatePaneDirection 'Down',
+  },
+  {
+    key = 's',
+    mods = 'SUPER',
+    action = workspace_switcher.switch_workspace(),
+  },
+  {
+    key = 's',
+    mods = 'SUPER|SHIFT',
+    action = workspace_switcher.switch_to_prev_workspace(),
+  },
+  {
+    key = 'n',
+    mods = 'SUPER',
+    action = wezterm.action_callback(function(window, pane)
+      workspaces.switch_or_create_dev_layout(window, pane)
+    end),
   },
 }
 
