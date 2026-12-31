@@ -23,4 +23,4 @@ Use this reference when adding or repairing entries in `packages.json` and insta
 
 ## Related Procedure
 
-- For step-by-step validation and execution flow, use `.config/ai/docs/runbooks/package-onboarding-validation.md`.
+- For step-by-step validation and execution flow, use `.config/ai_personal/docs/runbooks/package-onboarding-validation.md`.

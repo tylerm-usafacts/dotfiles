@@ -33,7 +33,7 @@ Use this runbook for machine setup failures, AI-config drift, and sync validatio
 
 ## Generated File Rules
 
-- Canonical source is `.config/ai/*`.
+- Canonical source is `.config/ai_personal/*`.
 - Generated outputs under `~/.config/opencode/agents/*.md` and `~/.claude/agents/*.md` are derived artifacts.
 - Never patch generated output directly.
 
@@ -41,14 +41,25 @@ Use this runbook for machine setup failures, AI-config drift, and sync validatio
 
 Agents use the GitHub CLI for pull request and repository context. Authenticate per machine with `gh auth login`; account state in `~/.config/gh/hosts.yml` is not tracked or managed by Stow. No token, secrets file, or launcher wrapper is required. `sync-ai-config` runs locally and offline.
 
-To add remote MCP servers later, create `.config/ai/mcp/servers.json` (see `docs/references/mcp-config-reference.md`). Sync then writes an `mcp` block into `~/.config/opencode/opencode.json`, which Stow links to the tracked file, so review that diff before committing it.
+To add remote MCP servers later, create `.config/ai_personal/mcp/servers.json` (see `docs/references/mcp-config-reference.md`). Sync then writes an `mcp` block into the generated, untracked `~/.config/opencode/opencode.jsonc`, which OpenCode loads alongside the tracked `opencode.json`.
+
+## Optional Employer Layer
+
+If `.config/ai_employer/` exists, sync layers it over `.config/ai_personal/`:
+
+- `agents/`, `skills/`, and `mcp/servers.json` are merged with the personal ones; duplicate agent or skill names fail the sync.
+- `AGENTS.md` is appended to the personal `AGENTS.md`; `claude-settings.json` is deep-merged into `~/.claude/settings.json`.
+- Files in `bin/` are symlinked into `~/.local/bin`.
+- Merged instructions and skills are generated under `~/.local/share/ai-config`; do not edit them.
+
+Without that directory, only the personal layer is used.
 
 ## Leftovers From Earlier Revisions
 
 Machines set up from revisions before this cleanup may still have generated or linked state. Inspect before removing anything:
 
-- Launchers: `command -v opencode claude` should resolve to the real binaries, not `~/.local/bin` wrappers that run sync and source `~/.config/ai/secrets.env`.
-- Old plugin state: `~/.local/share/ai-plugins/` and `~/.local/share/ai-skills/` are runtime-only and safe to delete once nothing references them. `skills.paths` or `mcp` entries in `~/.config/opencode/opencode.json` and generated files under `~/.config/opencode/agents/` or `~/.claude/agents/` that no longer have a source in `.config/ai/agents/` come from the old setup; `sync-ai-config` rewrites agents and prunes unmanaged generated ones.
+- Launchers: `command -v opencode claude` should resolve to the real binaries, not `~/.local/bin` wrappers that run sync and source `~/.config/ai_personal/secrets.env`.
+- Old plugin state: `~/.local/share/ai-plugins/` and `~/.local/share/ai-skills/` are runtime-only and safe to delete once nothing references them. `skills.paths` or `mcp` entries in `~/.config/opencode/opencode.json` and generated files under `~/.config/opencode/agents/` or `~/.claude/agents/` that no longer have a source in `.config/ai_personal/agents/` come from the old setup; `sync-ai-config` rewrites agents and prunes unmanaged generated ones.
 - Marketplace entries: check `~/.claude/settings.json` for marketplace or plugin entries you did not choose.
 - Git hooks: `.git/hooks/post-checkout` and `post-merge` may contain the managed sync block; it is harmless but can be removed.
 

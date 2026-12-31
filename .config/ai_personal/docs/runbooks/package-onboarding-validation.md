@@ -21,7 +21,7 @@ Use this runbook after adding or updating package onboarding logic in `packages.
 
 ## AI Config Follow-Up
 
-If your change touched `.config/ai/*`, also run:
+If your change touched `.config/ai_personal/*`, also run:
 
 1. `sync-ai-config`
 2. `sync-ai-config --check`

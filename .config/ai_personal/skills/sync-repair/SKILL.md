@@ -23,7 +23,7 @@ Use this skill when `sync-ai-config --check` fails, generated agent files drift,
    - Re-run `sync-ai-config --check`.
 
 4. If drift persists, isolate source.
-   - Confirm edits were made under `.config/ai/` canonical paths.
+   - Confirm edits were made under `.config/ai_personal/` canonical paths.
    - Confirm generated files are not being edited directly.
    - Re-check for stale symlink or stow state and use `dotfiles sync` if needed.
 

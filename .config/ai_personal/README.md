@@ -124,11 +124,11 @@ Run:
 
 MCP sync behavior:
 
-- Canonical MCP source: `.config/ai/mcp/servers.json`
-- OpenCode target: `~/.config/opencode/opencode.json` (`mcp` block)
+- Canonical MCP source: `.config/ai_personal/mcp/servers.json`
+- OpenCode target: `~/.config/opencode/opencode.jsonc` (`mcp` block)
 - Claude target: `~/dotfiles/.mcp.json` (`mcpServers`)
 - Without `mcp/servers.json`, sync leaves MCP settings alone.
-- Mapping reference: `.config/ai/docs/references/mcp-dsl-mapping.md`
+- Mapping reference: `.config/ai_personal/docs/references/mcp-dsl-mapping.md`
 
 Sync output locations:
 

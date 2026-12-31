@@ -1,15 +1,15 @@
 # MCP DSL Mapping
 
-This document defines how canonical MCP config in `.config/ai/mcp/servers.json` maps to OpenCode and Claude runtime config.
+This document defines how canonical MCP config in `.config/ai_personal/mcp/servers.json` maps to OpenCode and Claude runtime config.
 
 ## Canonical Source
 
-- File: `.config/ai/mcp/servers.json`
+- File: `.config/ai_personal/mcp/servers.json`
 - Required top-level key: `mcpServers` (object)
 
 ## Render Targets
 
-- OpenCode: `~/.config/opencode/opencode.json` (managed `mcp` block only)
+- OpenCode: `~/.config/opencode/opencode.jsonc` (managed `mcp` block only)
 - Claude project scope: `~/dotfiles/.mcp.json` (managed full file)
 
 ## Field Mapping
@@ -29,7 +29,7 @@ This document defines how canonical MCP config in `.config/ai/mcp/servers.json` 
 
 ## Operational Checklist
 
-1. Edit `.config/ai/mcp/servers.json`.
+1. Edit `.config/ai_personal/mcp/servers.json`.
 2. Run `sync-ai-config`.
 3. Run `sync-ai-config --check`.
 4. Verify runtime state:

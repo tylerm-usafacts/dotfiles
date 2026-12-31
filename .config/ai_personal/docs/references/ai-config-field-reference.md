@@ -1,12 +1,12 @@
 # AI Config Field Reference
 
-Use this reference when editing `.config/ai/agents/*.md` and validating sync behavior.
+Use this reference when editing `.config/ai_personal/agents/*.md` and validating sync behavior.
 
 ## Canonical Source of Truth
 
-- Author custom agents in `.config/ai/agents/*.md`.
-- Keep shared instructions in `.config/ai/AGENTS.md`.
-- Keep reusable procedures in `.config/ai/skills/*/SKILL.md`.
+- Author custom agents in `.config/ai_personal/agents/*.md`.
+- Keep shared instructions in `.config/ai_personal/AGENTS.md`.
+- Keep reusable procedures in `.config/ai_personal/skills/*/SKILL.md`.
 - Run `sync-ai-config` to render tool-native outputs.
 
 ## Frontmatter Core Fields

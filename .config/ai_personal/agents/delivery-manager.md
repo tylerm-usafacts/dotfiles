@@ -2,8 +2,6 @@
 name: delivery-manager
 description: Plans and executes approved code-delivery workflows such as branches, commits, pull requests, and pull-request stacks. Use only when a task requires delivery lifecycle operations.
 mode: subagent
-model: openai/gpt-5.6-terra
-variant: low
 maxTurns: 16
 permission:
   read: allow

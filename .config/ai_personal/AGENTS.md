@@ -4,7 +4,7 @@ Shared operating defaults for AI agents working in this dotfiles and AI-config r
 
 ## Always True
 
-- Canonical source of AI config is `.config/ai/*`.
+- Canonical source of AI config is `.config/ai_personal/*`.
 - Do not edit generated outputs in `~/.config/opencode/agents/*.md` or `~/.claude/agents/*.md`.
 - Confirm before actions that mutate shared systems (for example push, deploy, or external posting).
 

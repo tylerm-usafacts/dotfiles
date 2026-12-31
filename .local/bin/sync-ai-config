@@ -100,7 +100,7 @@ ensure_text_file() {
     current="$(cat "$path")"
   fi
 
-  if [[ "$current" == "$expected" ]]; then
+  if [[ "$current" == "$expected" && ! -L "$path" ]]; then
     return
   fi
 
@@ -110,6 +110,8 @@ ensure_text_file() {
   fi
 
   mkdir -p "$(dirname "$path")"
+  # Never write through a symlink: it may point into the repository.
+  if [[ -L "$path" ]]; then rm -f "$path"; fi
   printf '%s' "$expected" > "$path"
 }
 
@@ -370,6 +372,89 @@ build_claude_mcp_json() {
   ' "$source_json_file"
 }
 
+sync_merged_skills() {
+  local merged_root="$1"
+  shift
+
+  local expected="" root dir name
+  shopt -s nullglob
+  for root in "$@"; do
+    for dir in "$root"/skills/*/; do
+      [[ -f "${dir}SKILL.md" ]] || continue
+      dir="${dir%/}"
+      name="$(basename "$dir")"
+      if printf '%s\n' "$expected" | grep -q "^${name}"$'\t'; then
+        shopt -u nullglob
+        fail "duplicate skill '$name' across config roots"
+      fi
+      expected+="${name}"$'\t'"${dir}"$'\n'
+    done
+  done
+  shopt -u nullglob
+  expected="${expected%$'\n'}"
+
+  local current=""
+  current="$(read_file_if_exists "$merged_root/.sync-ai-config-skills")"
+  if [[ "$current" == "$expected" && -d "$merged_root" ]]; then
+    return
+  fi
+
+  changed=1
+  if (( check_only )); then
+    return
+  fi
+
+  if [[ -e "$merged_root" && ! -f "$merged_root/.sync-ai-config-skills" ]]; then
+    fail "$merged_root: refusing to replace unmanaged path"
+  fi
+  rm -rf "$merged_root"
+  mkdir -p "$merged_root"
+  if [[ -n "$expected" ]]; then
+    while IFS=$'\t' read -r name dir; do
+      ln -s "$dir" "$merged_root/$name"
+    done <<< "$expected"
+  fi
+  printf '%s' "$expected" > "$merged_root/.sync-ai-config-skills"
+}
+
+sync_claude_settings() {
+  local base_file="$1"
+  local fragment_file="$2"
+  local target="$3"
+
+  [[ -f "$base_file" ]] || return 0
+
+  local current=""
+  if [[ -f "$target" ]]; then
+    current="$(cat "$target")"
+  fi
+  if [[ -z "$current" ]]; then
+    current="$(cat "$base_file")"
+  fi
+  printf '%s' "$current" | jq empty >/dev/null 2>&1 || fail "$target: invalid JSON"
+
+  local expected="$current"
+  if [[ -f "$fragment_file" ]]; then
+    expected="$(printf '%s' "$current" | jq --slurpfile fragment "$fragment_file" '. * $fragment[0]')"
+  fi
+  expected="$(printf '%s' "$expected" | jq '.')"
+  ensure_text_file "$target" "$expected"
+}
+
+sync_bin_links() {
+  local bin_dir="$1"
+  local target_dir="$2"
+  local file
+
+  [[ -d "$bin_dir" ]] || return 0
+  shopt -s nullglob
+  for file in "$bin_dir"/*; do
+    [[ -f "$file" ]] || continue
+    ensure_symlink "$target_dir/$(basename "$file")" "$file"
+  done
+  shopt -u nullglob
+}
+
 sync_mcp_configs() {
   local source_file="$1"
   local opencode_config_file="$2"
@@ -462,45 +547,82 @@ if [[ -z "$dotfiles_root" ]]; then
 fi
 
 # The repository is canonical even when a stale pre-Stow copy remains in $HOME.
-ai_root="$dotfiles_root/.config/ai"
-if [[ ! -d "$ai_root" ]]; then
-  ai_root="$home/.config/ai"
+config_base="$dotfiles_root/.config"
+if [[ ! -d "$config_base/ai_personal" ]]; then
+  config_base="$home/.config"
 fi
-source_agents_dir="$ai_root/agents"
-source_mcp_file="$ai_root/mcp/servers.json"
+personal_root="$config_base/ai_personal"
+employer_root="$config_base/ai_employer"
+[[ -d "$personal_root" ]] || fail "missing $personal_root"
+
+roots=("$personal_root")
+if [[ -d "$employer_root" ]]; then
+  roots+=("$employer_root")
+fi
+
+data_home="${XDG_DATA_HOME:-$home/.local/share}"
+merged_root="$data_home/ai-config"
 
 acquire_lock "$sync_lock_dir"
 
+tmp_dir="$(mktemp -d)"
+trap 'rm -rf "$tmp_dir"; rmdir "$sync_lock_dir" 2>/dev/null || true' EXIT
+
 opencode_agents_dir="$home/.config/opencode/agents"
 claude_agents_dir="$home/.claude/agents"
-opencode_config_file="$home/.config/opencode/opencode.json"
+opencode_config_file="$home/.config/opencode/opencode.jsonc"
 claude_project_mcp_file="$dotfiles_root/.mcp.json"
 
 changed=0
 
-ensure_symlink "$home/.config/opencode/AGENTS.md" "$ai_root/AGENTS.md"
-ensure_symlink "$home/.config/opencode/skills" "$ai_root/skills"
-ensure_symlink "$home/.claude/skills" "$ai_root/skills"
-ensure_symlink "$home/.claude/plugins/local/skills" "$ai_root/skills"
-ensure_text_file "$home/.claude/CLAUDE.md" "@~/.config/ai/AGENTS.md"
-sync_mcp_configs "$source_mcp_file" "$opencode_config_file" "$claude_project_mcp_file"
+# Merged, generated instructions: personal first, then employer additions.
+instructions="$(cat "$personal_root/AGENTS.md")"
+if [[ -f "$employer_root/AGENTS.md" ]]; then
+  instructions+=$'\n\n'"$(cat "$employer_root/AGENTS.md")"
+fi
+ensure_text_file "$merged_root/AGENTS.md" "$instructions"
+sync_merged_skills "$merged_root/skills" "${roots[@]}"
 
-tmp_dir="$(mktemp -d)"
-trap 'rm -rf "$tmp_dir"; rmdir "$sync_lock_dir" 2>/dev/null || true' EXIT
+ensure_symlink "$home/.config/opencode/AGENTS.md" "$merged_root/AGENTS.md"
+ensure_symlink "$home/.config/opencode/skills" "$merged_root/skills"
+ensure_symlink "$home/.claude/skills" "$merged_root/skills"
+ensure_symlink "$home/.claude/plugins/local/skills" "$merged_root/skills"
+ensure_text_file "$home/.claude/CLAUDE.md" "@$merged_root/AGENTS.md"
+sync_claude_settings "$personal_root/claude-settings.json" "$employer_root/claude-settings.json" "$home/.claude/settings.json"
+sync_bin_links "$employer_root/bin" "$home/.local/bin"
+
+# MCP servers are optional; personal and employer definitions are merged.
+mcp_sources=()
+for root in "${roots[@]}"; do
+  if [[ -f "$root/mcp/servers.json" ]]; then mcp_sources+=("$root/mcp/servers.json"); fi
+done
+if (( ${#mcp_sources[@]} > 0 )); then
+  merged_mcp="$tmp_dir/mcp-servers.json"
+  jq -s '{ mcpServers: (map(.mcpServers // {}) | add) }' "${mcp_sources[@]}" > "$merged_mcp" \
+    || fail "invalid MCP server definitions"
+  sync_mcp_configs "$merged_mcp" "$opencode_config_file" "$claude_project_mcp_file"
+fi
 
 expected_claude_dir="$tmp_dir/claude"
 expected_opencode_dir="$tmp_dir/opencode"
 mkdir -p "$expected_claude_dir" "$expected_opencode_dir"
 
-if [[ -d "$source_agents_dir" ]]; then
+if true; then
   shopt -s nullglob
-  source_files=("$source_agents_dir"/*.md)
+  source_files=()
+  for root in "${roots[@]}"; do
+    source_files+=("$root"/agents/*.md)
+  done
 
   for source_file in "${source_files[@]}"; do
     base_name="$(basename "$source_file")"
     lower_name="$(printf '%s' "$base_name" | tr '[:upper:]' '[:lower:]')"
     if [[ "$lower_name" == "readme.md" ]]; then
       continue
+    fi
+
+    if [[ -e "$expected_claude_dir/$base_name" ]]; then
+      fail "duplicate agent '$base_name' across config roots"
     fi
 
     frontmatter_file="$tmp_dir/frontmatter.yaml"

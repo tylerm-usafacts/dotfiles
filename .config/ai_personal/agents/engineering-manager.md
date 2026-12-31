@@ -2,8 +2,6 @@
 name: engineering-manager
 description: Implements and investigates code changes using focused debugging, design, testing, and code-review workflows. Use for local codebase work that does not require remote delivery operations.
 mode: subagent
-model: openai/gpt-5.6-terra
-variant: low
 maxTurns: 16
 permission:
   read: allow

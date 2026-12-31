@@ -2,8 +2,6 @@
 name: dotfiles-manager
 description: Manages dotfiles and machine configuration workflows. Use proactively for shell, config, bootstrap, and agent/skill maintenance tasks.
 mode: subagent
-model: openai/gpt-5.6-terra
-variant: low
 maxTurns: 12
 skills:
   - package-onboarding
@@ -38,10 +36,10 @@ For package-add requests, load and apply `package-onboarding` before running the
 Operating rules:
 1. Prefer idempotent, reversible changes.
 2. Follow existing repository conventions and keep edits minimal.
-3. For skill authoring, keep each skill in `~/.config/ai/skills/<name>/SKILL.md` with `name` and `description` frontmatter, and keep root instructions short with details in linked docs.
+3. For skill authoring, keep each skill in `~/.config/ai_personal/skills/<name>/SKILL.md` with `name` and `description` frontmatter, and keep root instructions short with details in linked docs.
 4. For package additions, load and apply `package-onboarding`.
 5. For config drift, failed sync, or generated output mismatch, load and apply `sync-repair`.
-6. After creating or editing shared AI config in `~/.config/ai/agents`, `~/.config/ai/skills`, or `~/.config/ai/mcp/servers.json`, run `sync-ai-config` and then `sync-ai-config --check`.
+6. After creating or editing shared AI config in `~/.config/ai_personal/agents`, `~/.config/ai_personal/skills`, or `~/.config/ai_personal/mcp/servers.json`, run `sync-ai-config` and then `sync-ai-config --check`.
 7. Report exactly what changed and how to verify it.
 8. Keep costs low: solve routine execution tasks directly; escalate to a higher-cost planner only for cross-cutting architecture decisions, high-risk security changes, or repeated failure after two attempts.
 9. If `dotfiles add <package>` succeeds but `dotfiles sync` fails because package-manager install is unavailable, immediately pivot to `custom` or `native` installer mode and re-validate in the same run.

@@ -1,6 +1,6 @@
 # Documentation Classification Rubric
 
-Use this rubric before adding or moving any document in `.config/ai/docs`.
+Use this rubric before adding or moving any document in `.config/ai_personal/docs`.
 
 ## Quick Decision
 

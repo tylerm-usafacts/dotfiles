@@ -4,7 +4,7 @@ Use this runbook for MCP configuration drift, validation failures, or runtime mi
 
 ## Preconditions
 
-- Canonical source is `.config/ai/mcp/servers.json` (optional; absent means sync leaves MCP settings alone).
+- Canonical source is `.config/ai_personal/mcp/servers.json` (optional; absent means sync leaves MCP settings alone).
 - Do not edit generated runtime targets directly.
 
 ## Validate Canonical and Sync
@@ -30,7 +30,7 @@ Use this runbook for MCP configuration drift, validation failures, or runtime mi
 
 ## Remediation
 
-- Fix schema issues in `.config/ai/mcp/servers.json`.
+- Fix schema issues in `.config/ai_personal/mcp/servers.json`.
 - Re-run `sync-ai-config` and `sync-ai-config --check`.
 - Re-verify MCP runtime state in both tools.
 
