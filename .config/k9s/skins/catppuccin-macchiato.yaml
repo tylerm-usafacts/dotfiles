@@ -1,0 +1,87 @@
+# Catppuccin Macchiato with transparent terminal-background surfaces.
+k9s:
+  body:
+    fgColor: "#cad3f5"
+    bgColor: default
+    logoColor: "#8aadf4"
+  prompt:
+    fgColor: "#b8c0e0"
+    bgColor: default
+    suggestColor: "#8aadf4"
+  info:
+    fgColor: "#b7bdf8"
+    sectionColor: "#8aadf4"
+  dialog:
+    fgColor: "#cad3f5"
+    bgColor: "#1e2030"
+    buttonFgColor: "#24273a"
+    buttonBgColor: "#8aadf4"
+    buttonFocusFgColor: "#24273a"
+    buttonFocusBgColor: "#c6a0f6"
+    labelFgColor: "#c6a0f6"
+    fieldFgColor: "#cad3f5"
+  frame:
+    border:
+      fgColor: "#494d64"
+      focusColor: "#8aadf4"
+    menu:
+      fgColor: "#cad3f5"
+      fgStyle: dim
+      keyColor: "#8aadf4"
+      numKeyColor: "#c6a0f6"
+    crumbs:
+      fgColor: "#cad3f5"
+      bgColor: "#363a4f"
+      activeColor: "#f5a97f"
+    status:
+      newColor: "#91d7e3"
+      modifyColor: "#eed49f"
+      addColor: "#a6da95"
+      errorColor: "#ed8796"
+      pendingColor: "#f5a97f"
+      highlightColor: "#c6a0f6"
+      killColor: "#ee99a0"
+      completedColor: "#6e738d"
+    title:
+      fgColor: "#b7bdf8"
+      bgColor: default
+      highlightColor: "#f5bde6"
+      counterColor: "#a6da95"
+      filterColor: "#91d7e3"
+  views:
+    charts:
+      bgColor: default
+      defaultDialColors:
+        - "#a6da95"
+        - "#ed8796"
+      defaultChartColors:
+        - "#8aadf4"
+        - "#f5a97f"
+    table:
+      fgColor: "#cad3f5"
+      bgColor: default
+      cursorFgColor: "#24273a"
+      cursorBgColor: "#8aadf4"
+      markColor: "#eed49f"
+      header:
+        fgColor: "#cad3f5"
+        bgColor: default
+        sorterColor: "#f5a97f"
+    xray:
+      fgColor: "#cad3f5"
+      bgColor: default
+      cursorColor: "#8aadf4"
+      graphicColor: "#c6a0f6"
+      showIcons: false
+    yaml:
+      keyColor: "#8aadf4"
+      colonColor: "#939ab7"
+      valueColor: "#cad3f5"
+    logs:
+      fgColor: "#cad3f5"
+      bgColor: default
+      indicator:
+        fgColor: "#8aadf4"
+        bgColor: default
+        toggleOnColor: "#a6da95"
+        toggleOffColor: "#6e738d"

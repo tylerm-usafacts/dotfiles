@@ -1,0 +1,14 @@
+{
+  "dev": {
+    "host": "https://adb-4697992341782695.15.azuredatabricks.net",
+    "profile": "tylerm-dev-oauth",
+    "read": true,
+    "write": true
+  },
+  "prod": {
+    "host": "https://adb-7230893984846769.9.azuredatabricks.net",
+    "profile": "tylerm-prod-oauth",
+    "read": true,
+    "write": false
+  }
+}

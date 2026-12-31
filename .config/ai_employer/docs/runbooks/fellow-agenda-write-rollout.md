@@ -1,0 +1,8 @@
+# Fellow agenda write rollout
+
+Fellow supports agenda writes through its [official MCP server](https://help.fellow.ai/en/articles/12622641-fellow-s-mcp-server). The current OpenCode workflow still supports reads and drafts only. This checklist does not authorize writes.
+
+1. Ask a Fellow workspace admin to review **Workspace Settings → Fellow MCP → MCP tools**. Keep **Read agenda** enabled and enable **Edit agenda** for the initial pilot. Fellow's switch makes the tool available across the workspace, subject to each user's note permissions. Leave **Write agenda**, action-item mutations, and delete tools unchanged.
+2. Reload OpenCode and use `fellow-manager` for read-only discovery. Verify the exact tool identifier and schema, including whether it can append or narrowly edit a section without overwriting unrelated content. If the tool is still absent, check workspace settings and client tool exposure before changing local permissions.
+3. Once the operation is verified, update the canonical agent and tool-usage policy together. Allow only the verified operation, only through `fellow-manager`, and only from primary Build after explicit approval of the exact meeting occurrence and proposed edit. Keep reader assignments read-only. Validate and sync generated configuration using the repository workflow.
+4. Test against a designated editable test meeting after separate approval. Read the agenda before applying the edit, abort if the approved target or content changed, and read it back afterward to confirm the change and preservation of unrelated sections. Do not retry blindly if the result is uncertain.

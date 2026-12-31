@@ -1,0 +1,28 @@
+{
+  "enabledPlugins": {
+    "usafacts-core@usafacts": true,
+    "usafacts-dev@usafacts": true,
+    "slack@anthropic-plugin-directory": true
+  },
+  "extraKnownMarketplaces": {
+    "usafacts": {
+      "source": {
+        "source": "github",
+        "repo": "USAFacts/claude-plugins"
+      }
+    }
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'rex __internal session-start --agent claude 2>/dev/null || true'",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

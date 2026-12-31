@@ -38,13 +38,13 @@
       "installer": {
         "macos": {
           "type": "native",
-          "detect": "command -v claude >/dev/null 2>&1",
+          "detect": "for version in \"$HOME\"/.local/share/claude/versions/*; do if [[ -f \"$version\" && -x \"$version\" && -s \"$version\" ]]; then exit 0; fi; done; exit 1",
           "install": "curl -fsSL https://claude.ai/install.sh | bash",
           "upgrade": "claude upgrade"
         },
         "linux": {
           "type": "native",
-          "detect": "command -v claude >/dev/null 2>&1",
+          "detect": "for version in \"$HOME\"/.local/share/claude/versions/*; do if [[ -f \"$version\" && -x \"$version\" && -s \"$version\" ]]; then exit 0; fi; done; exit 1",
           "install": "curl -fsSL https://claude.ai/install.sh | bash",
           "upgrade": "claude upgrade"
         }
@@ -111,7 +111,29 @@
       }
     },
     {
+      "name": "github-mcp-server",
+      "installer": {
+        "macos": {
+          "type": "brew"
+        },
+        "linux": {
+          "type": "skip"
+        }
+      }
+    },
+    {
       "name": "jq",
+      "installer": {
+        "macos": {
+          "type": "brew"
+        },
+        "linux": {
+          "type": "apt"
+        }
+      }
+    },
+    {
+      "name": "k9s",
       "installer": {
         "macos": {
           "type": "brew"
@@ -186,13 +208,13 @@
         "macos": {
           "type": "native",
           "detect": "test -x \"$HOME/.opencode/bin/opencode\"",
-          "install": "curl -fsSL https://opencode.ai/install | bash",
+          "install": "curl -fsSL https://opencode.ai/v2/install | bash",
           "upgrade": "opencode upgrade"
         },
         "linux": {
           "type": "native",
           "detect": "test -x \"$HOME/.opencode/bin/opencode\"",
-          "install": "curl -fsSL https://opencode.ai/install | bash",
+          "install": "curl -fsSL https://opencode.ai/v2/install | bash",
           "upgrade": "opencode upgrade"
         }
       }

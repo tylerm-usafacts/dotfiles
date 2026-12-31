@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -eu
+
+usage() {
+    echo "Usage: apply-rex-appearance --apply | --check"
+    echo "Restore or check the Rex Mac app's 30% window transparency profile."
+    echo "Quit the Rex app before applying; the server can stay running."
+}
+
+if [[ $# -gt 1 ]]; then
+    usage >&2
+    exit 2
+fi
+
+case "${1:---help}" in
+    --help|-h) usage; exit 0 ;;
+    --apply|--check) mode=$1 ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+if [[ $(uname -s) != Darwin ]]; then
+    echo "Rex appearance preferences are only supported on macOS." >&2
+    exit 1
+fi
+
+if [[ $mode == --apply ]]; then
+    if pgrep -u "$EUID" -x Rex >/dev/null; then
+        echo "Quit the Rex app before applying preferences. Use another terminal." >&2
+        exit 1
+    else
+        status=$?
+        if [[ $status != 1 ]]; then
+            echo "Could not check whether the Rex app is running; no preferences written." >&2
+            exit 1
+        fi
+    fi
+fi
+
+export LC_ALL=C
+domain=com.superlogical.rex
+mismatched=0
+
+preference() {
+    local key=$1 type=$2 expected=$3 value=$3 actual actual_type
+    if [[ $mode == --apply ]]; then
+        if [[ $type == boolean ]]; then
+            if [[ $value == 1 ]]; then value=true; else value=false; fi
+        fi
+        defaults write "$domain" "$key" "-$type" "$value"
+    else
+        actual=$(defaults read "$domain" "$key" 2>/dev/null) || actual='(unset)'
+        actual_type=$(defaults read-type "$domain" "$key" 2>/dev/null) || actual_type='(unavailable)'
+        if [[ $actual != "$expected" || $actual_type != "Type is $type" ]]; then
+            printf '%s: expected %s (%s), got %s [%s]\n' \
+                "$key" "$expected" "$type" "$actual" "$actual_type" >&2
+            mismatched=1
+        fi
+    fi
+}
+
+# Mac client preferences verified on Rex 1.0.0 (build 2275), not Lua settings.
+preference rex.developer-mode-enabled boolean 1
+preference Workspace.experiments.isAdvancedAppearanceEnabled boolean 1
+preference Workspace.usesAdvancedCustomization boolean 1
+preference Workspace.windowTransparencyPercent integer 30
+preference Workspace.usesInactiveWindowStyles boolean 0
+
+if [[ $mode == --apply ]]; then
+    echo "Rex appearance preferences applied. Relaunch the Rex app to see them."
+elif [[ $mismatched == 0 ]]; then
+    echo "Rex appearance preferences match: 30% transparency, same appearance when inactive."
+fi
+exit "$mismatched"

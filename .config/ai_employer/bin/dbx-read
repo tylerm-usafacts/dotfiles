@@ -1,0 +1,5 @@
+#!/usr/bin/env -S python3 -IB
+from pathlib import Path
+from runpy import run_path
+
+run_path(str(Path(__file__).resolve().parents[2] / "ai_employer/databricks/cli.py"))["main"]("read")

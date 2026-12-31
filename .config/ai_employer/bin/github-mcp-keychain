@@ -1,0 +1,43 @@
+#!/bin/zsh -f
+set -euo pipefail
+unsetopt xtrace verbose allexport
+
+fail() {
+  print -r -u2 -- "github-mcp-keychain: $1"
+  exit 1
+}
+
+(( $# == 1 )) || fail "expected exactly one mode: org or personal"
+case "$1" in
+  org) service=gh-mcp-work-machine-org ;;
+  personal) service=gh-mcp-work-machine-personal ;;
+  *) fail "expected mode org or personal" ;;
+esac
+
+[[ $OSTYPE == darwin* ]] || fail "macOS Keychain is required"
+export PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
+server=$(command -v github-mcp-server) || fail "install github-mcp-server with Homebrew"
+tool_file=${0:A:h:h}/mcp/github-read-tools.txt
+[[ -r $tool_file ]] || fail "read tool allowlist is missing"
+tools=()
+while IFS= read -r tool; do
+  [[ $tool =~ '^[a-z][a-z0-9_]*$' ]] || fail "invalid read tool name"
+  tools+=("$tool")
+done < "$tool_file"
+(( ${#tools} > 0 )) || fail "read tool allowlist is empty"
+
+for key in ${(k)parameters}; do
+  case "$key" in
+    GITHUB_*|GH_*) unset "$key" ;;
+  esac
+done
+
+account=$(/usr/bin/id -un) || fail "could not determine Keychain account"
+unset token
+token=$(/usr/bin/security find-generic-password -a "$account" -s "$service" -w 2>/dev/null) ||
+  fail "could not read Keychain service $service; check the entry or unlock your Keychain"
+[[ $token =~ '^github_pat_[[:alnum:]_]+$' ]] ||
+  fail "Keychain service $service does not contain a fine-grained PAT"
+
+GITHUB_PERSONAL_ACCESS_TOKEN="$token" exec "$server" stdio \
+  --gh-host=https://github.com --read-only --tools="${(j:,:)tools}"

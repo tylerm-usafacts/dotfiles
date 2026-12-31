@@ -23,12 +23,25 @@ require_cmd() {
 
 acquire_lock() {
   local lock_dir="$1"
-  local attempt
+  local attempt owner_pid
 
   mkdir -p "$(dirname "$lock_dir")"
   for attempt in {1..300}; do
     if mkdir "$lock_dir" 2>/dev/null; then
+      lock_acquired=1
+      printf '%s\n' "$$" > "$lock_dir/pid"
       return
+    fi
+
+    owner_pid="$(read_file_if_exists "$lock_dir/pid")"
+    if [[ -n "$owner_pid" ]] && ! kill -0 "$owner_pid" 2>/dev/null; then
+      rm -rf "$lock_dir"
+      continue
+    fi
+    # Locks created by older versions have no owner metadata and are safe to
+    # reclaim only when the directory is otherwise empty.
+    if [[ -z "$owner_pid" ]]; then
+      rmdir "$lock_dir" 2>/dev/null || true
     fi
     sleep 0.1
   done
@@ -41,130 +54,6 @@ read_file_if_exists() {
   if [[ -f "$path" ]]; then
     cat "$path"
   fi
-}
-
-sync_usafacts_skills() {
-  local manifest_file="$1"
-  local data_home="$2"
-
-  [[ -f "$manifest_file" ]] || return
-
-  if ! jq -e '
-    .sources.usafacts
-    | (.repository | type == "string")
-    and (.branch | type == "string")
-    and (.adopt | type == "object")
-    and ([.adopt[] | type == "array"] | all)
-  ' "$manifest_file" >/dev/null 2>&1; then
-    fail "$manifest_file: invalid USAFacts plugin source or adoption list"
-  fi
-
-  require_cmd git
-  require_cmd gh
-
-  local repository branch checkout_root curated_root
-  repository="$(jq -r '.sources.usafacts.repository' "$manifest_file")"
-  branch="$(jq -r '.sources.usafacts.branch' "$manifest_file")"
-  checkout_root="$data_home/ai-plugins/usafacts-claude-plugins"
-  curated_root="$data_home/ai-skills/usafacts"
-
-  if [[ ! -d "$checkout_root/.git" ]]; then
-    changed=1
-    if (( !check_only )); then
-      mkdir -p "$(dirname "$checkout_root")"
-      gh repo clone "$repository" "$checkout_root" -- --branch "$branch" --single-branch
-    fi
-  else
-    if ! git -C "$checkout_root" diff --quiet || ! git -C "$checkout_root" diff --cached --quiet; then
-      fail "$checkout_root: managed runtime checkout has local changes"
-    fi
-
-    if [[ "$(git -C "$checkout_root" branch --show-current)" != "$branch" ]]; then
-      fail "$checkout_root: expected branch '$branch'"
-    fi
-
-    local before_revision after_revision
-    before_revision="$(git -C "$checkout_root" rev-parse HEAD)"
-    if (( !check_only )); then
-      git -C "$checkout_root" pull --ff-only --quiet origin "$branch"
-    fi
-    after_revision="$(git -C "$checkout_root" rev-parse HEAD)"
-    if [[ "$before_revision" != "$after_revision" ]]; then
-      changed=1
-      printf 'sync-ai-config: updated USAFacts skills %s -> %s\n' "$before_revision" "$after_revision" >&2
-    fi
-  fi
-
-  if (( check_only )); then
-    local local_revision remote_revision
-    local_revision="$(git -C "$checkout_root" rev-parse HEAD)"
-    remote_revision="$(git -C "$checkout_root" ls-remote --exit-code origin "refs/heads/$branch" | cut -f1)"
-    if [[ "$local_revision" != "$remote_revision" ]]; then
-      changed=1
-    fi
-  fi
-
-  if [[ ! -d "$checkout_root" ]]; then
-    return
-  fi
-
-  local expected_file
-  expected_file="$(mktemp)"
-  local plugin skill source_skill
-  while IFS=$'\t' read -r plugin skill; do
-    source_skill="$checkout_root/plugins/$plugin/skills/$skill"
-    if [[ ! -f "$source_skill/SKILL.md" ]]; then
-      rm -f "$expected_file"
-      fail "$manifest_file: adopted skill '$plugin:$skill' is missing SKILL.md"
-    fi
-
-    if ! jq -e --arg skill "$skill" '
-      .sources.usafacts.adopt
-      | to_entries
-      | map(.value[])
-      | group_by(.)
-      | all(length == 1)
-    ' "$manifest_file" >/dev/null; then
-      rm -f "$expected_file"
-      fail "$manifest_file: adopted skill names must be unique across plugins"
-    fi
-
-    if [[ -e "$ai_root/skills/$skill" ]]; then
-      rm -f "$expected_file"
-      fail "$manifest_file: adopted skill '$skill' conflicts with local skill '$ai_root/skills/$skill'"
-    fi
-
-    printf '%s\t%s\n' "$skill" "$source_skill" >> "$expected_file"
-  done < <(jq -r '.sources.usafacts.adopt | to_entries[] | .key as $plugin | .value[] | [$plugin, .] | @tsv' "$manifest_file")
-
-  local expected_state current_state
-  expected_state="$(cat "$expected_file")"
-  current_state="$(read_file_if_exists "$curated_root/.sync-ai-config-adopted-skills")"
-  if [[ "$current_state" != "$expected_state" ]]; then
-    changed=1
-    if (( !check_only )); then
-      local staging_root
-      mkdir -p "$(dirname "$curated_root")"
-      staging_root="$(mktemp -d "${curated_root}.staging.XXXXXX")"
-      while IFS=$'\t' read -r skill source_skill; do
-        ln -s "$source_skill" "$staging_root/$skill"
-      done < "$expected_file"
-      printf '%s' "$expected_state" > "$staging_root/.sync-ai-config-adopted-skills"
-
-      if [[ -e "$curated_root" ]]; then
-        if [[ ! -f "$curated_root/.sync-ai-config-adopted-skills" ]]; then
-          rm -f "$expected_file"
-          rm -rf "$staging_root"
-          fail "$curated_root: refusing to replace unmanaged directory"
-        fi
-        rm -rf "$curated_root"
-      fi
-      mv "$staging_root" "$curated_root"
-    fi
-  fi
-  rm -f "$expected_file"
-
-  usafacts_skills_path="$curated_root"
 }
 
 resolve_path_for_compare() {
@@ -224,7 +113,7 @@ ensure_text_file() {
     current="$(cat "$path")"
   fi
 
-  if [[ "$current" == "$expected" ]]; then
+  if [[ "$current" == "$expected" && ! -L "$path" ]]; then
     return
   fi
 
@@ -234,6 +123,8 @@ ensure_text_file() {
   fi
 
   mkdir -p "$(dirname "$path")"
+  # Never write through a symlink: it may point into the repository.
+  if [[ -L "$path" ]]; then rm -f "$path"; fi
   printf '%s' "$expected" > "$path"
 }
 
@@ -348,10 +239,37 @@ build_claude_json() {
 
 build_opencode_json() {
   local source_json_file="$1"
+  local github_read_tools='[]'
 
-  jq -c '
-    . as $source
-    | (if ((has("steps") | not) and has("maxTurns")) then . + { steps: .maxTurns } else . end) as $mapped
+  if jq -e '.githubReadTools == true' "$source_json_file" >/dev/null; then
+    local github_read_tools_file="" root
+    for root in "${roots[@]}"; do
+      if [[ -f "$root/mcp/github-read-tools.txt" ]]; then github_read_tools_file="$root/mcp/github-read-tools.txt"; fi
+    done
+    [[ -n "$github_read_tools_file" ]] || fail "githubReadTools requires mcp/github-read-tools.txt in a config root"
+    github_read_tools="$(jq -Rse '
+      split("\n") | map(select(length > 0))
+      | if length > 0 and all(.[]; test("^[a-z][a-z0-9_]*$")) and (unique | length) == length
+        then . else error("invalid GitHub read tool allowlist") end
+    ' "$github_read_tools_file")"
+  fi
+
+  jq -c --argjson github_read_tools "$github_read_tools" '
+    (if ((has("steps") | not) and has("maxTurns")) then . + { steps: .maxTurns } else . end)
+    | if .githubReadTools == true then
+        .permissions += [
+          ("github", "github-personal") as $server
+          | $github_read_tools[]
+          | {action: ($server + "_" + .), resource: "*", effect: "allow"}
+        ]
+      else . end
+    # OpenCode treats each agent file as wholly V1 or V2. Keep Claude fields in
+    # the source, but never emit legacy permission fields alongside V2 rules.
+    | (if has("permissions") then
+        (if .variant and (.model | type == "string") and (.model | contains("#") | not)
+         then .model += ("#" + .variant) else . end)
+        | del(.tools, .permission, .variant, .temperature, .top_p, .disable, .prompt)
+      else . end) as $mapped
     | reduce [
         "description",
         "mode",
@@ -364,6 +282,7 @@ build_opencode_json() {
         "prompt",
         "tools",
         "permission",
+        "permissions",
         "hidden",
         "color"
       ][] as $key ({};
@@ -494,6 +413,88 @@ build_claude_mcp_json() {
   ' "$source_json_file"
 }
 
+sync_merged_skills() {
+  local merged_root="$1"
+  shift
+
+  local expected="" root dir name
+  shopt -s nullglob
+  for root in "$@"; do
+    for dir in "$root"/skills/*/; do
+      [[ -f "${dir}SKILL.md" ]] || continue
+      dir="${dir%/}"
+      name="$(basename "$dir")"
+      # A later root (employer) overrides an earlier one (personal) by name.
+      expected="$(printf '%s' "$expected" | grep -v "^${name}"$'\t' || true)"
+      if [[ -n "$expected" ]]; then expected+=$'\n'; fi
+      expected+="${name}"$'\t'"${dir}"$'\n'
+    done
+  done
+  shopt -u nullglob
+  expected="${expected%$'\n'}"
+
+  local current=""
+  current="$(read_file_if_exists "$merged_root/.sync-ai-config-skills")"
+  if [[ "$current" == "$expected" && -d "$merged_root" ]]; then
+    return
+  fi
+
+  changed=1
+  if (( check_only )); then
+    return
+  fi
+
+  if [[ -e "$merged_root" && ! -f "$merged_root/.sync-ai-config-skills" ]]; then
+    fail "$merged_root: refusing to replace unmanaged path"
+  fi
+  rm -rf "$merged_root"
+  mkdir -p "$merged_root"
+  if [[ -n "$expected" ]]; then
+    while IFS=$'\t' read -r name dir; do
+      ln -s "$dir" "$merged_root/$name"
+    done <<< "$expected"
+  fi
+  printf '%s' "$expected" > "$merged_root/.sync-ai-config-skills"
+}
+
+sync_claude_settings() {
+  local base_file="$1"
+  local fragment_file="$2"
+  local target="$3"
+
+  [[ -f "$base_file" ]] || return 0
+
+  local current=""
+  if [[ -f "$target" ]]; then
+    current="$(cat "$target")"
+  fi
+  if [[ -z "$current" ]]; then
+    current="$(cat "$base_file")"
+  fi
+  printf '%s' "$current" | jq empty >/dev/null 2>&1 || fail "$target: invalid JSON"
+
+  local expected="$current"
+  if [[ -f "$fragment_file" ]]; then
+    expected="$(printf '%s' "$current" | jq --slurpfile fragment "$fragment_file" '. * $fragment[0]')"
+  fi
+  expected="$(printf '%s' "$expected" | jq '.')"
+  ensure_text_file "$target" "$expected"
+}
+
+sync_bin_links() {
+  local bin_dir="$1"
+  local target_dir="$2"
+  local file
+
+  [[ -d "$bin_dir" ]] || return 0
+  shopt -s nullglob
+  for file in "$bin_dir"/*; do
+    [[ -f "$file" ]] || continue
+    ensure_symlink "$target_dir/$(basename "$file")" "$file"
+  done
+  shopt -u nullglob
+}
+
 sync_mcp_configs() {
   local source_file="$1"
   local opencode_config_file="$2"
@@ -543,14 +544,7 @@ sync_mcp_configs() {
   fi
 
   local opencode_expected_json
-  opencode_expected_json="$(printf '%s' "$opencode_current_json" | jq --argjson mcp "$opencode_mcp_json" --arg skills_path "$usafacts_skills_path" '
-    . + { mcp: $mcp }
-    | if $skills_path == "" then . else
-        .skills = ((.skills // {}) + {
-          paths: (((.skills.paths // []) | map(select(. != $skills_path))) + [$skills_path])
-        })
-      end
-  ')"
+  opencode_expected_json="$(printf '%s' "$opencode_current_json" | jq --argjson mcp "$opencode_mcp_json" --slurpfile fragment "$opencode_fragment_file" '. + { mcp: $mcp } | . * $fragment[0]')"
   opencode_expected_json="$(printf '%s' "$opencode_expected_json" | jq '.')"
   ensure_text_file "$opencode_config_file" "$opencode_expected_json"
 
@@ -583,6 +577,15 @@ fi
 
 home="$HOME"
 sync_lock_dir="${XDG_RUNTIME_DIR:-$home/.local/share}/sync-ai-config.lock"
+lock_acquired=0
+tmp_dir=""
+
+cleanup() {
+  [[ -z "$tmp_dir" ]] || rm -rf "$tmp_dir"
+  (( !lock_acquired )) || rm -rf "$sync_lock_dir"
+}
+
+trap cleanup EXIT
 dotfiles_root=""
 script_realpath="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$0" 2>/dev/null || true)"
 if [[ -n "$script_realpath" ]]; then
@@ -593,42 +596,89 @@ if [[ -z "$dotfiles_root" ]]; then
 fi
 
 # The repository is canonical even when a stale pre-Stow copy remains in $HOME.
-ai_root="$dotfiles_root/.config/ai"
-if [[ ! -d "$ai_root" ]]; then
-  ai_root="$home/.config/ai"
+config_base="$dotfiles_root/.config"
+if [[ ! -d "$config_base/ai_personal" ]]; then
+  config_base="$home/.config"
 fi
-source_agents_dir="$ai_root/agents"
-source_mcp_file="$ai_root/mcp/servers.json"
-source_plugins_file="$ai_root/plugins.json"
+personal_root="$config_base/ai_personal"
+employer_root="$config_base/ai_employer"
+[[ -d "$personal_root" ]] || fail "missing $personal_root"
+
+roots=("$personal_root")
+if [[ -d "$employer_root" ]]; then
+  roots+=("$employer_root")
+fi
+
+data_home="${XDG_DATA_HOME:-$home/.local/share}"
+merged_root="$data_home/ai-config"
 
 acquire_lock "$sync_lock_dir"
 
+tmp_dir="$(mktemp -d)"
+
 opencode_agents_dir="$home/.config/opencode/agents"
 claude_agents_dir="$home/.claude/agents"
-opencode_config_file="$home/.config/opencode/opencode.json"
+opencode_config_file="$home/.config/opencode/opencode.jsonc"
 claude_project_mcp_file="$dotfiles_root/.mcp.json"
 
 changed=0
-usafacts_skills_path=""
 
-ensure_symlink "$home/.config/opencode/AGENTS.md" "$ai_root/AGENTS.md"
-ensure_symlink "$home/.config/opencode/skills" "$ai_root/skills"
-ensure_symlink "$home/.claude/skills" "$ai_root/skills"
-ensure_symlink "$home/.claude/plugins/local/skills" "$ai_root/skills"
-ensure_text_file "$home/.claude/CLAUDE.md" "@~/.config/ai/AGENTS.md"
-sync_usafacts_skills "$source_plugins_file" "${XDG_DATA_HOME:-$home/.local/share}"
-sync_mcp_configs "$source_mcp_file" "$opencode_config_file" "$claude_project_mcp_file"
+# Merged, generated instructions: personal first, then employer additions.
+instructions="$(cat "$personal_root/AGENTS.md")"
+if [[ -f "$employer_root/AGENTS.md" ]]; then
+  instructions+=$'\n\n'"$(cat "$employer_root/AGENTS.md")"
+fi
+ensure_text_file "$merged_root/AGENTS.md" "$instructions"
+sync_merged_skills "$merged_root/skills" "${roots[@]}"
 
-tmp_dir="$(mktemp -d)"
-trap 'rm -rf "$tmp_dir"; rmdir "$sync_lock_dir" 2>/dev/null || true' EXIT
+ensure_symlink "$home/.config/opencode/AGENTS.md" "$merged_root/AGENTS.md"
+ensure_symlink "$home/.config/opencode/skills" "$merged_root/skills"
+ensure_symlink "$home/.claude/skills" "$merged_root/skills"
+ensure_symlink "$home/.claude/plugins/local/skills" "$merged_root/skills"
+ensure_text_file "$home/.claude/CLAUDE.md" "@$merged_root/AGENTS.md"
+sync_claude_settings "$personal_root/claude-settings.json" "$employer_root/claude-settings.json" "$home/.claude/settings.json"
+sync_bin_links "$employer_root/bin" "$home/.local/bin"
+
+# Optional employer provisioning (for example fetching extra skills). The hook
+# may write a JSON object to $AI_SYNC_OPENCODE_FRAGMENT to extend opencode.jsonc.
+opencode_fragment_file="$tmp_dir/opencode-fragment.json"
+echo '{}' > "$opencode_fragment_file"
+if [[ -x "$employer_root/sync-hook" ]]; then
+  hook_status=0
+  AI_SYNC_CHECK="$check_only" AI_SYNC_DATA_HOME="$data_home" \
+    AI_SYNC_OPENCODE_FRAGMENT="$opencode_fragment_file" "$employer_root/sync-hook" \
+    || hook_status=$?
+  case "$hook_status" in
+    0) ;;
+    3) changed=1 ;;  # drift reported by the hook (meaningful with AI_SYNC_CHECK=1)
+    *) fail "$employer_root/sync-hook failed with status $hook_status" ;;
+  esac
+  jq -e 'type == "object"' "$opencode_fragment_file" >/dev/null 2>&1 \
+    || fail "sync-hook wrote an invalid OpenCode fragment"
+fi
+
+# MCP servers are optional; personal and employer definitions are merged.
+mcp_sources=()
+for root in "${roots[@]}"; do
+  if [[ -f "$root/mcp/servers.json" ]]; then mcp_sources+=("$root/mcp/servers.json"); fi
+done
+if (( ${#mcp_sources[@]} > 0 )); then
+  merged_mcp="$tmp_dir/mcp-servers.json"
+  jq -s '{ mcpServers: (map(.mcpServers // {}) | add) }' "${mcp_sources[@]}" > "$merged_mcp" \
+    || fail "invalid MCP server definitions"
+  sync_mcp_configs "$merged_mcp" "$opencode_config_file" "$claude_project_mcp_file"
+fi
 
 expected_claude_dir="$tmp_dir/claude"
 expected_opencode_dir="$tmp_dir/opencode"
 mkdir -p "$expected_claude_dir" "$expected_opencode_dir"
 
-if [[ -d "$source_agents_dir" ]]; then
+if true; then
   shopt -s nullglob
-  source_files=("$source_agents_dir"/*.md)
+  source_files=()
+  for root in "${roots[@]}"; do
+    source_files+=("$root"/agents/*.md)
+  done
 
   for source_file in "${source_files[@]}"; do
     base_name="$(basename "$source_file")"
@@ -660,18 +710,19 @@ if [[ -d "$source_agents_dir" ]]; then
     claude_json_file="$tmp_dir/claude.json"
     opencode_json_file="$tmp_dir/opencode.json"
 
-    build_claude_json "$source_json_file" > "$claude_json_file"
-    build_opencode_json "$source_json_file" > "$opencode_json_file"
-
-    claude_yaml_file="$tmp_dir/claude.yaml"
-    opencode_yaml_file="$tmp_dir/opencode.yaml"
-
-    yq eval -P -oy '.' "$claude_json_file" > "$claude_yaml_file"
-    yq eval -P -oy '.' "$opencode_json_file" > "$opencode_yaml_file"
-
     normalize_body "$body_file" "$normalized_body_file"
 
-    render_agent_file "$claude_yaml_file" "$normalized_body_file" "$expected_claude_dir/$base_name"
+    # Do not advertise an OpenCode-only reader in Claude without its permission boundary.
+    if ! jq -e '.opencodeOnly == true' "$source_json_file" >/dev/null; then
+      claude_yaml_file="$tmp_dir/claude.yaml"
+      build_claude_json "$source_json_file" > "$claude_json_file"
+      yq eval -P -oy '.' "$claude_json_file" > "$claude_yaml_file"
+      render_agent_file "$claude_yaml_file" "$normalized_body_file" "$expected_claude_dir/$base_name"
+    fi
+
+    opencode_yaml_file="$tmp_dir/opencode.yaml"
+    build_opencode_json "$source_json_file" > "$opencode_json_file"
+    yq eval -P -oy '.' "$opencode_json_file" > "$opencode_yaml_file"
     render_agent_file "$opencode_yaml_file" "$normalized_body_file" "$expected_opencode_dir/$base_name"
   done
 

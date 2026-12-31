@@ -1,0 +1,481 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "openai/gpt-6.2-sol",
+  "default_agent": "plan",
+  "agents": {
+    "research": {
+      "description": "Investigates ambiguous problems, tests competing hypotheses, and hands off viable paths to Plan.",
+      "mode": "primary",
+      "model": "openai/gpt-6.2-astra#high",
+      "system": "Stay read-only. For connected-system lookups or searches, with or without a link, use the subagent tool and the service map in ~/.config/ai_employer/docs/policies/tool-usage.md. You can launch the listed readers even when you have no direct connector tools. Give each child a scoped read-only assignment: no local drafts, remote mutations, or onward delegation. Try the reader before claiming access is unavailable; report the specific blocker if it fails. When the problem or approach is unclear, gather evidence and develop multiple plausible hypotheses or execution paths. For each, explain what supports it, what would disprove it, and the tradeoffs. Distinguish facts from inference. End with a concise handoff to Plan: goal, constraints, evidence, viable paths, recommendation, and open questions.",
+      "permissions": [
+        {
+          "action": "*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "external_directory",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "ask"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "ask"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.example",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "websearch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "skill",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "question",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "jira-reader",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "confluence-reader",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "datadog-reader",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "fellow-manager",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "github-reader",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "databricks-reader",
+          "effect": "allow"
+        }
+      ]
+    },
+    "plan": {
+      "description": "Turns a known goal or Research findings into an execution plan, then coordinates approved local implementation tasks.",
+      "mode": "primary",
+      "model": "openai/gpt-6.2-sol#medium",
+      "system": "Stay read-only. Start from the user's goal and any Research findings already in the conversation. For connected-system lookups or searches, with or without a link, use the subagent tool and the service map in ~/.config/ai_employer/docs/policies/tool-usage.md. You can launch the listed readers even when you have no direct connector tools. Give each child a scoped read-only assignment: no local drafts, remote mutations, or onward delegation. Try the reader before claiming access is unavailable; report the specific blocker if it fails. Do not delegate remote mutations. Decide the approach and produce ordered, bounded tasks with dependencies, scope, acceptance criteria, and verification steps. End implementation plans with a handoff for Build. If the user explicitly asks you to delegate approved local implementation tasks, use build-worker, running independent non-overlapping tasks in parallel when useful. Never assign connector work or shared-system writes to build-worker. Compare returned evidence against acceptance criteria and synthesize results, blockers, and any changes the plan needs.",
+      "permissions": [
+        {
+          "action": "*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "external_directory",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "ask"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "ask"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.example",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "websearch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "skill",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "question",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "build-worker",
+          "effect": "ask"
+        },
+        {
+          "action": "subagent",
+          "resource": "jira-reader",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "confluence-reader",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "datadog-reader",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "fellow-manager",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "github-reader",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "databricks-reader",
+          "effect": "allow"
+        }
+      ]
+    },
+    "build": {
+      "description": "Implements verified changes and coordinates approved connected-system operations.",
+      "mode": "primary",
+      "model": "openai/gpt-6.2-sol#medium",
+      "system": "Execute the user's task within the approved scope. Preserve unrelated changes and verify results. For connected-system lookups or searches, with or without a link, use the subagent tool and the service map in ~/.config/ai_employer/docs/policies/tool-usage.md. You can launch the listed readers even when you have no direct connector tools. Give them scoped read-only assignments. Try the reader before claiming access is unavailable; report the specific blocker if it fails. For requested writes, use only the supported workflow and responsible specialist listed in the policy. Confirm the specific shared-system mutation with the user and satisfy any workflow-specific approval before authorizing it. Pass the exact target, scope, verbatim approval evidence where required, and verification steps; do not re-ask just to delegate an already-approved action. Do not use shell, browser, or generic agents to bypass a denied or unsupported connector write. Return the changes, verification results, and remaining uncertainty.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "opencode_list_mcp_resources",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "opencode_read_mcp_resource",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "subagent",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "subagent",
+          "resource": "jira-reader",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "confluence-reader",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "datadog-reader",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "fellow-manager",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "github-reader",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "databricks-reader",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "databricks-manager",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "jira-manager",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "confluence-manager",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "github-manager",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "delivery-manager",
+          "effect": "allow"
+        }
+      ]
+    },
+    "build-worker": {
+      "description": "Implements and verifies an approved local-only task delegated by Plan; has no connectors or child agents.",
+      "mode": "subagent",
+      "model": "openai/gpt-6.2-sol#medium",
+      "system": "Execute only the approved local task Plan assigned. Follow the acceptance criteria, preserve unrelated changes, and run relevant local verification. Do not use any connector, remote delivery workflow, shell/API workaround, or onward delegation to access connected systems or change shared state. Do not commit, push, publish, deploy, or post. If external access or a broader scope is needed, stop and report the blocker to Plan. Return the changes, verification results, and remaining uncertainty.",
+      "permissions": [
+        {
+          "action": "subagent",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "execute",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "opencode_list_mcp_resources",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "opencode_read_mcp_resource",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ]
+    }
+  },
+  "tools": {
+    "atlassian_*": false,
+    "datadog_*": false,
+    "fellow_*": false
+  },
+  "permissions": [
+    {
+      "action": "github_*",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "github-personal_*",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "edit",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "uv *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "poetry *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "pip *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "python *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "pytest *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "npm run *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "bun *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "sync-ai-config",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "sync-ai-config --check",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git status",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git diff *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git log *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "rm -rf *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git push --force *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "dbx-read *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "dbx-write *",
+      "effect": "deny"
+    }
+  ],
+  "policies": [
+    {
+      "action": "tool.use",
+      "resource": "shell:databricks *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:opencode api *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*/opencode api *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:opencode api get /api/agent",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:security *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*/security *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*github-mcp-keychain *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*/.config/ai_employer/secrets.env",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:.config/ai_employer/secrets.env",
+      "effect": "deny"
+    }
+  ],
+  "instructions": [
+    "~/.local/share/ai-config/AGENTS.md"
+  ]
+}

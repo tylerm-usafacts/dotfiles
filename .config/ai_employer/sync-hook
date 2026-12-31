@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# Employer sync hook, run by sync-ai-config.
+#  - Maintains a runtime checkout of the employer plugin repository and a curated
+#    directory of the skills adopted in plugins.json.
+#  - Writes the OpenCode overlay (opencode.json plus skills.paths) to
+#    $AI_SYNC_OPENCODE_FRAGMENT.
+# With AI_SYNC_CHECK=1 nothing is modified; exit status 3 reports drift.
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd -P)"
+personal_root="$(cd "$here/../ai_personal" && pwd -P)"
+manifest_file="$here/plugins.json"
+check_only="${AI_SYNC_CHECK:-0}"
+data_home="${AI_SYNC_DATA_HOME:?AI_SYNC_DATA_HOME is required}"
+fragment_file="${AI_SYNC_OPENCODE_FRAGMENT:?AI_SYNC_OPENCODE_FRAGMENT is required}"
+changed=0
+skills_path=""
+
+fail() {
+  printf 'sync-hook: %s\n' "$1" >&2
+  exit 1
+}
+
+read_file_if_exists() {
+  if [[ -f "$1" ]]; then cat "$1"; fi
+}
+
+sync_employer_skills() {
+  [[ -f "$manifest_file" ]] || return 0
+
+  if ! jq -e '
+    .sources.usafacts
+    | (.repository | type == "string")
+    and (.branch | type == "string")
+    and (.adopt | type == "object")
+    and ([.adopt[] | type == "array"] | all)
+  ' "$manifest_file" >/dev/null 2>&1; then
+    fail "$manifest_file: invalid plugin source or adoption list"
+  fi
+
+  command -v git >/dev/null || fail "missing required command: git"
+  command -v gh >/dev/null || fail "missing required command: gh"
+
+  local repository branch checkout_root curated_root
+  repository="$(jq -r '.sources.usafacts.repository' "$manifest_file")"
+  branch="$(jq -r '.sources.usafacts.branch' "$manifest_file")"
+  checkout_root="$data_home/ai-plugins/usafacts-claude-plugins"
+  curated_root="$data_home/ai-skills/usafacts"
+
+  if [[ ! -d "$checkout_root/.git" ]]; then
+    changed=1
+    if [[ "$check_only" != 1 ]]; then
+      mkdir -p "$(dirname "$checkout_root")"
+      gh repo clone "$repository" "$checkout_root" -- --branch "$branch" --single-branch
+    fi
+  else
+    if ! git -C "$checkout_root" diff --quiet || ! git -C "$checkout_root" diff --cached --quiet; then
+      fail "$checkout_root: managed runtime checkout has local changes"
+    fi
+    if [[ "$(git -C "$checkout_root" branch --show-current)" != "$branch" ]]; then
+      fail "$checkout_root: expected branch '$branch'"
+    fi
+
+    local before_revision after_revision
+    before_revision="$(git -C "$checkout_root" rev-parse HEAD)"
+    if [[ "$check_only" != 1 ]]; then
+      git -C "$checkout_root" pull --ff-only --quiet origin "$branch"
+    fi
+    after_revision="$(git -C "$checkout_root" rev-parse HEAD)"
+    if [[ "$before_revision" != "$after_revision" ]]; then
+      changed=1
+      printf 'sync-hook: updated employer skills %s -> %s\n' "$before_revision" "$after_revision" >&2
+    fi
+  fi
+
+  if [[ "$check_only" == 1 && -d "$checkout_root/.git" ]]; then
+    local local_revision remote_revision
+    local_revision="$(git -C "$checkout_root" rev-parse HEAD)"
+    remote_revision="$(git -C "$checkout_root" ls-remote --exit-code origin "refs/heads/$branch" | cut -f1)"
+    if [[ "$local_revision" != "$remote_revision" ]]; then
+      changed=1
+    fi
+  fi
+
+  [[ -d "$checkout_root" ]] || return 0
+
+  if ! jq -e '
+    .sources.usafacts.adopt | to_entries | map(.value[]) | group_by(.) | all(length == 1)
+  ' "$manifest_file" >/dev/null; then
+    fail "$manifest_file: adopted skill names must be unique across plugins"
+  fi
+
+  local expected_file plugin skill source_skill
+  expected_file="$(mktemp)"
+  while IFS=$'\t' read -r plugin skill; do
+    source_skill="$checkout_root/plugins/$plugin/skills/$skill"
+    if [[ ! -f "$source_skill/SKILL.md" ]]; then
+      rm -f "$expected_file"
+      fail "$manifest_file: adopted skill '$plugin:$skill' is missing SKILL.md"
+    fi
+    if [[ -e "$personal_root/skills/$skill" || -e "$here/skills/$skill" ]]; then
+      rm -f "$expected_file"
+      fail "$manifest_file: adopted skill '$skill' conflicts with a local skill"
+    fi
+    printf '%s\t%s\n' "$skill" "$source_skill" >> "$expected_file"
+  done < <(jq -r '.sources.usafacts.adopt | to_entries[] | .key as $plugin | .value[] | [$plugin, .] | @tsv' "$manifest_file")
+
+  local expected_state current_state
+  expected_state="$(cat "$expected_file")"
+  current_state="$(read_file_if_exists "$curated_root/.sync-ai-config-adopted-skills")"
+  if [[ "$current_state" != "$expected_state" ]]; then
+    changed=1
+    if [[ "$check_only" != 1 ]]; then
+      local staging_root
+      mkdir -p "$(dirname "$curated_root")"
+      staging_root="$(mktemp -d "${curated_root}.staging.XXXXXX")"
+      while IFS=$'\t' read -r skill source_skill; do
+        ln -s "$source_skill" "$staging_root/$skill"
+      done < "$expected_file"
+      printf '%s' "$expected_state" > "$staging_root/.sync-ai-config-adopted-skills"
+
+      if [[ -e "$curated_root" ]]; then
+        if [[ ! -f "$curated_root/.sync-ai-config-adopted-skills" ]]; then
+          rm -f "$expected_file"
+          rm -rf "$staging_root"
+          fail "$curated_root: refusing to replace unmanaged directory"
+        fi
+        rm -rf "$curated_root"
+      fi
+      mv "$staging_root" "$curated_root"
+    fi
+  fi
+  rm -f "$expected_file"
+
+  skills_path="$curated_root"
+}
+
+sync_employer_skills
+
+jq --arg skills_path "$skills_path" '
+  if $skills_path == "" then . else
+    .skills = ((.skills // {}) + { paths: [$skills_path] })
+  end
+' "$here/opencode.json" > "$fragment_file"
+
+if [[ "$check_only" == 1 && "$changed" == 1 ]]; then
+  exit 3
+fi

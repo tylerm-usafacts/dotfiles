@@ -1,0 +1,36 @@
+#!/bin/zsh
+
+set -euo pipefail
+
+"$HOME/.local/bin/sync-ai-config"
+
+unset GITHUB_PERSONAL_ACCESS_TOKEN
+
+self_path=${0:A}
+versions_dir="$HOME/.local/share/claude/versions"
+real_binary=""
+
+for candidate in "$versions_dir"/*(N-.om); do
+  # An interrupted update can leave an empty placeholder newer than the working binary.
+  if [[ -x "$candidate" && -s "$candidate" && ! "$candidate" -ef "$self_path" ]]; then
+    real_binary="$candidate"
+    break
+  fi
+done
+
+if [[ -z "$real_binary" ]]; then
+  for candidate in ${(f)"$(whence -ap claude)"}; do
+    if [[ -f "$candidate" && -x "$candidate" && -s "$candidate" && ! "$candidate" -ef "$self_path" ]]; then
+      real_binary="$candidate"
+      break
+    fi
+  done
+fi
+
+if [[ -z "$real_binary" ]]; then
+  echo "claude wrapper: unable to find real 'claude' binary on PATH" >&2
+  echo "Run: curl -fsSL https://claude.ai/install.sh | bash" >&2
+  exit 1
+fi
+
+exec "$real_binary" "$@"
