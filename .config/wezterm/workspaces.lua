@@ -27,31 +27,31 @@ local function apply_dev_layout(mux_window, cwd)
     return
   end
 
-  local top_pane = first_tab:active_pane()
-  if not top_pane then
+  local nvim_pane = first_tab:active_pane()
+  if not nvim_pane then
     return
   end
 
-  top_pane:send_text 'nvim\n'
+  nvim_pane:send_text 'nvim\n'
 
-  local _, left_pane = mux_window:spawn_tab {
-    cwd = cwd,
-  }
-  if not left_pane then
-    return
-  end
-
-  left_pane:send_text 'opencode\n'
-
-  local right_pane = left_pane:split {
+  local lazygit_pane = nvim_pane:split {
     direction = 'Right',
     size = 0.5,
     cwd = cwd,
   }
 
-  if right_pane then
-    right_pane:send_text 'lazygit\n'
+  if lazygit_pane then
+    lazygit_pane:send_text 'lazygit\n'
   end
+
+  local _, opencode_pane = mux_window:spawn_tab {
+    cwd = cwd,
+  }
+  if not opencode_pane then
+    return
+  end
+
+  opencode_pane:send_text 'opencode\n'
 
   local _, gh_dash_pane = mux_window:spawn_tab {
     cwd = cwd,

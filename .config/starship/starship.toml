@@ -21,7 +21,7 @@ $line_break$character
 """
 add_newline = true
 
-palette = "catppuccin_mocha"
+palette = "catppuccin_macchiato"
 # You can also replace your username with a neat symbol like   or disable this
 # and use the os module below
 [username]
