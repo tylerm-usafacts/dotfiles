@@ -17,7 +17,9 @@ Use this reference when editing `.config/ai_personal/agents/*.md` and validating
 - `model`: chosen model id.
 - `maxTurns`: canonical turn budget.
 - `skills`: explicit skill allowlist for the agent.
-- `permission`: command and tool policy.
+- `permissions`: ordered OpenCode V2 actions, resources, and effects. Prefer this for new OpenCode permissions. The legacy `permission` map remains supported for existing agents.
+- `opencodeOnly: true`: do not generate this agent for Claude. Use this for profiles whose restrictions depend on OpenCode rules.
+- `githubReadTools: true`: append the exact OpenCode read-tool allowlist from `mcp/github-read-tools.txt` (in any config root) for both GitHub connections. Only the GitHub specialists opt in; all other agents inherit the global deny.
 
 `skills` is rendered for Claude. OpenCode discovers skills from configured paths; use `permission.skill` and the agent prompt to constrain and route its upstream skills.
 
@@ -27,6 +29,7 @@ Use this reference when editing `.config/ai_personal/agents/*.md` and validating
 
 - `maxTurns -> steps` for OpenCode output.
 - `steps -> maxTurns` for Claude output.
+- For agents with `permissions`, sync emits native OpenCode frontmatter, combines `model` and `variant`, and omits deprecated fields such as `tools` and `permission` from the OpenCode output. Those rules are not translated into Claude permissions.
 
 ## Generated Output Rules
 
