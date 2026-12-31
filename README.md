@@ -101,7 +101,7 @@ AI instructions, skills, and custom agents use `.config/ai_personal/` as the sou
 - Shared skills: `.config/ai_personal/skills/`
 - Shared custom agents: `.config/ai_personal/agents/*.md` (canonical YAML frontmatter + markdown prompt)
 - Shared documentation: `.config/ai_personal/docs/` (`policies/`, `runbooks/`, `references/`)
-- Optional employer layer: `.config/ai_employer/` (agents, skills, mcp, bin, AGENTS.md, claude-settings.json); absent in personal setups
+- Optional employer layer: `.config/ai_employer/` (agents, skills, mcp, bin, sync-hook, AGENTS.md, claude-settings.json; same-named agents and skills override personal ones); absent in personal setups
 - Optional MCP server definitions: `.config/ai_personal/mcp/servers.json` (none shipped by default)
 
 Sync lifecycle:

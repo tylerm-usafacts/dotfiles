@@ -47,7 +47,7 @@ To add remote MCP servers later, create `.config/ai_personal/mcp/servers.json` (
 
 If `.config/ai_employer/` exists, sync layers it over `.config/ai_personal/`:
 
-- `agents/`, `skills/`, and `mcp/servers.json` are merged with the personal ones; duplicate agent or skill names fail the sync.
+- `agents/`, `skills/`, and `mcp/servers.json` are merged with the personal ones; a same-named employer agent or skill overrides the personal one.
 - `AGENTS.md` is appended to the personal `AGENTS.md`; `claude-settings.json` is deep-merged into `~/.claude/settings.json`.
 - Files in `bin/` are symlinked into `~/.local/bin`.
 - An executable `sync-hook` runs on every sync (and with `AI_SYNC_CHECK=1` on `--check`, when it must not mutate anything). It may write a JSON object to `$AI_SYNC_OPENCODE_FRAGMENT` that is deep-merged into the generated `opencode.jsonc`, for example extra `skills.paths`. Fragments apply only when MCP servers are configured.
