@@ -1,0 +1,44 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv *)",
+      "Bash(poetry *)",
+      "Bash(pip *)",
+      "Bash(python *)",
+      "Bash(pytest *)",
+      "Bash(npm run *)",
+      "Bash(bun *)",
+      "Bash(sync-ai-config)",
+      "Bash(sync-ai-config --check)",
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Read",
+      "Edit"
+    ],
+    "deny": [
+      "Bash(rm -rf *)",
+      "Bash(git push --force *)"
+    ]
+  },
+  "model": "sonnet",
+  "availableModels": [
+    "haiku",
+    "sonnet",
+    "opus"
+  ],
+  "enabledPlugins": {
+    "pyright-lsp@claude-plugins-official": true,
+    "usafacts-core@usafacts": true,
+    "usafacts-dev@usafacts": true
+  },
+  "extraKnownMarketplaces": {
+    "usafacts": {
+      "source": {
+        "source": "github",
+        "repo": "USAFacts/claude-plugins"
+      }
+    }
+  },
+  "effortLevel": "medium"
+}

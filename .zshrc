@@ -1,5 +1,16 @@
 export PATH=~/.local/bin:$PATH
 
+if [ "$(uname -s 2>/dev/null)" = "Linux" ]; then
+  case ":$PATH:" in
+    *":/usr/local/bin:"*) ;;
+    *) export PATH="/usr/local/bin:$PATH" ;;
+  esac
+fi
+
+export EDITOR="nvim"
+export VISUAL="nvim"
+export LG_CONFIG_FILE="$HOME/.config/lazygit/config.yml"
+
 # starship set location of config + init on shell
 export STARSHIP_CONFIG=~/.config/starship/starship.toml
 eval "$(starship init zsh)"
@@ -24,7 +35,6 @@ export NVM_DIR="$HOME/.nvm"
 # aliases
 alias chex="chmod -R 755 ~/.local/bin/"
 alias lg="lazygit"
+alias oc="opencode"
 alias zrc="source ~/.zshrc"
-
-# opencode
-export PATH=/Users/tylerm-admin/.opencode/bin:$PATH
+alias cd="z"
