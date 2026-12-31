@@ -1,2 +1,5 @@
 .claude/settings.local.json
-/.config/ai/secrets.env
+/.config/ai_personal/secrets.env
+/.config/ai_employer/secrets.env
+/.config/gh/hosts.yml
+/.mcp.json
